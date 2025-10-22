@@ -234,12 +234,6 @@ const adminPasswordForm = document.getElementById('adminPasswordForm');
 if (adminPasswordForm) {
     adminPasswordForm.addEventListener('submit', function(e) {
         e.preventDefault();
-        const password = document.getElementById('admin-password').value;
-        
-        if (password === 'zcannon') {
-            window.location.href = '/dashboard';
-        } else {
-            alert('كلمة السر غير صحيحة');
-        }
+        window.location.href = '/login';
     });
 }

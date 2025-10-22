@@ -1,15 +1,20 @@
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
+from werkzeug.security import generate_password_hash, check_password_hash
 from database import init_db, get_db_connection, get_cities, get_areas_for_city
 import os
 from datetime import datetime
 import re
 
 app = Flask(__name__)
-app.secret_key = os.urandom(24)
+app.secret_key = os.getenv('SECRET_KEY', os.urandom(24).hex())
 
-init_db()
+try:
+    init_db()
+except Exception as e:
+    print(f"Database initialization error: {e}")
+    raise
 
-ADMIN_PASSWORD = "zcannon"
+ADMIN_PASSWORD_HASH = generate_password_hash(os.getenv('ADMIN_PASSWORD', 'zcannon'))
 
 def validate_phone(phone):
     pattern = r'^01\d{9}$'
@@ -123,7 +128,7 @@ def dashboard():
 def login():
     if request.method == 'POST':
         password = request.form.get('password')
-        if password == ADMIN_PASSWORD:
+        if password and check_password_hash(ADMIN_PASSWORD_HASH, password):
             session['authenticated'] = True
             return redirect(url_for('dashboard'))
         return render_template('login.html', error='كلمة السر غير صحيحة')
