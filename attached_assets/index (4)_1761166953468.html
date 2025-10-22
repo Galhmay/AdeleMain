@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حملة عادل أبو لمون - تحديث ثنائي المراحل</title>
+    
+
+<script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    
+
+<script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-auth.js";
+        import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-firestore.js";
+        
+        // Expose Firebase functions globally for use in the React component script block
+        window.firebaseApp = initializeApp;
+        window.getFirebaseAuth = getAuth;
+        window.firebaseSignInAnonymously = signInAnonymously;
+        window.firebaseSignInWithCustomToken = signInWithCustomToken;
+        window.getFirebaseFirestore = getFirestore;
+        window.firebaseCollection = collection;
+        window.firebaseAddDoc = addDoc;
+        window.firebaseServerTimestamp = serverTimestamp;
+    </script>
+    
+    <style>
+        /* Importing Cairo font for Arabic text */
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@200;400;700;900&display=swap');
+        body {
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            background-color: #0d1a26;
+            transition: background-color 0.5s;
+        }
+        .gold-glow {
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.6), 0 0 5px rgba(255, 215, 0, 0.8);
+        }
+        .star-background {
+            background: radial-gradient(circle at 50% 120%, rgba(200, 16, 46, 0.1) 0%, transparent 80%),
+                        radial-gradient(circle at 50% 0%, rgba(255, 215, 0, 0.05) 0%, transparent 100%);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+        .transition-transform-rotate {
+            transition: transform 0.7s ease-out, opacity 0.7s ease-out;
+        }
+        /* Modal styling */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s ease-out;
+            pointer-events: none;
+        }
+        .modal-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            background-color: white;
+            border-radius: 16px;
+            width: 95%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            transform: translateY(50px);
+            transition: transform 0.3s ease-out;
+        }
+        .modal-overlay.open .modal-content {
+            transform: translateY(0);
+        }
+        /* Radio button custom styling for visual theme */
+        .radio-container input[type="radio"] {
+            display: none;
+        }
+        .radio-container label {
+            cursor: pointer;
+            padding: 12px 15px;
+            border: 2px solid #FFD700; /* Gold border */
+            color: #C8102E; /* Dark Red text */
+            background-color: #fefce8; /* Light yellow background */
+            border-radius: 8px;
+            transition: all 0.2s;
+            font-weight: 600;
+            user-select: none;
+            display: block;
+            text-align: center;
+        }
+        .radio-container input[type="radio"]:checked + label {
+            background-color: #C8102E; /* Dark Red filled */
+            color: #FFD700; /* Gold text */
+            border-color: #C8102E;
+            box-shadow: 0 4px 10px rgba(200, 16, 46, 0.4);
+        }
+
+        /* Visual success feedback (Pulse/Glow) */
+        @keyframes field-success-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .field-success {
+            border-color: #10b981 !important; /* Tailwind green-500 */
+            animation: field-success-pulse 0.5s ease-out;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script>
+        const { useState, useEffect, useRef } = React;
+        const e = React.createElement; // Abbreviation for React.createElement
+
+        // ====================================================================
+        // GLOBAL CONSTANTS
+        // ====================================================================
+        const PRIMARY_COLOR = '#C8102E'; // Dark Red
+        const SECONDARY_COLOR = '#FFD700'; // Gold
+        const AUTO_SCROLL_DELAY_MS = 1500;
+        const MODAL_CLOSE_TIMEOUT_MS = 3500; // Time before modal auto-closes on success
+        const SCROLL_DURATION_MS = 2000;
+        const LONG_PRESS_THRESHOLD_MS = 700; // For long press on floating button
+        
+        // MOCK DATA FOR REGIONS
+        const REGIONS = [
+            { value: 'Hurghada', label: 'الغردقة' },
+            { value: 'Safaga', label: 'سفاجا' },
+            { value: 'Quseer', label: 'القصير' },
+            { value: 'MarsaAlam', label: 'مرسى علم' },
+            { value: 'Shalateen', label: 'الشلاتين' },
+        ];
+        const SUB_REGIONS = {
+            Hurghada: [
+                { value: 'North', label: 'شمال المدينة (الأحياء)' },
+                { value: 'Dahar', label: 'الدهار' },
+                { value: 'Sakkala', label: 'السقالة' },
+                { value: 'South', label: 'جنوب المدينة' }
+            ],
+            Safaga: [
+                { value: 'CityCenter', label: 'وسط المدينة' },
+                { value: 'PortArea', label: 'منطقة الميناء' },
+                { value: 'Villages', label: 'القرى المحيطة' }
+            ],
+            Quseer: [
+                { value: 'OldTown', label: 'المدينة القديمة' },
+                { value: 'NewArea', label: 'الأحياء الجديدة' }
+            ],
+            MarsaAlam: [
+                { value: 'CityCenter', label: 'وسط مرسى علم' },
+                { value: 'SouthArea', label: 'مناطق الجنوب' }
+            ],
+            Shalateen: [
+                { value: 'CityCenter', label: 'وسط الشلاتين' },
+                { value: 'Abraq', label: 'منطقة أبرق' }
+            ],
+        };
+
+        // FALLBACK CONFIGURATION
+        const FALLBACK_FIREBASE_CONFIG = {
+            apiKey: "PLACEHOLDER_FIREBASE_API_KEY", 
+            authDomain: "db4-v2.firebaseapp.com",
+            projectId: "db4-v2",
+            storageBucket: "db4-v2.appspot.com",
+            messagingSenderId: "7573806643723",
+            appId: "1:7573806643723:web:53b92f94ca4a67ce76ae58e",
+        };
+        
+        // Helper map for Arabic error messages (Refined UX)
+        const FIELD_NAMES_MAP = {
+            complaintName: 'الاسم الكامل',
+            complaintPhone: 'رقم الهاتف',
+            mostImportantProblem: 'المشكلة الأهم',
+            mainRegion: 'المنطقة الرئيسية',
+            subRegion: 'المنطقة الفرعية',
+            opinionSummary: 'ملخص المقترح'
+        };
+
+        // ====================================================================
+        // REACT COMPONENTS
+        // ====================================================================
+        
+        // Cannon Icon Component (Candidate Symbol)
+        const CannonIcon = ({ size = 24, className = '' }) => e('svg', { 
+            className: `fill-current ${className}`, 
+            width: size, 
+            height: size, 
+            viewBox: "0 0 24 24", 
+            xmlns: "http://www.w3.org/2000/svg"
+        },
+            e('path', { d: "M12 2C6.48 6.48 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" }),
+            e('rect', { x: "11", y: "7", width: "2", height: "5", style: { fill: SECONDARY_COLOR } }),
+            e('rect', { x: "9", y: "13", width: "6", height: "2", style: { fill: SECONDARY_COLOR } }),
+            e('rect', { x: "11", y: "4", width: "2", height: "4", style: { fill: PRIMARY_COLOR } })
+        );
+        
+        // Building Component (UPDATED with windows)
+        const Building = ({ height, width, color, position, shadowColor, progress }) => {
+            const windowColor = SECONDARY_COLOR;
+            const isLit = progress > 0.3; // Windows start lighting up as the city rises
+
+            // Calculate window grid parameters
+            const numCols = Math.floor(width / 30); // Number of columns
+            const numRows = Math.floor((height - 50) / 35); // Number of rows (leaving space at top/bottom)
+
+            const windowElements = [];
+            const windowSize = 6;
+            const gap = 10;
+            // Calculate starting position to center the windows
+            const startX = (width - (numCols * (windowSize + gap) - gap)) / 2;
+            const startY = 20; 
+
+            if (isLit) {
+                for (let r = 0; r < numRows; r++) {
+                    for (let c = 0; c < numCols; c++) {
+                        const top = startY + r * (windowSize + gap);
+                        const left = startX + c * (windowSize + gap);
+
+                        // Randomly turn some lights off for realism
+                        if (Math.random() > 0.1) {
+                            windowElements.push(e('div', {
+                                key: `${r}-${c}`,
+                                className: "absolute rounded-sm",
+                                style: {
+                                    top: `${top}px`,
+                                    left: `${left}px`,
+                                    width: `${windowSize}px`,
+                                    height: `${windowSize * (1 + Math.random() * 0.5)}px`, // slightly random heights
+                                    backgroundColor: windowColor,
+                                    opacity: 0.9 + Math.random() * 0.1,
+                                    boxShadow: `0 0 5px ${windowColor}, 0 0 10px rgba(255, 215, 0, 0.3)`,
+                                }
+                            }));
+                        }
+                    }
+                }
+            }
+
+            return e('div', { 
+                className: "absolute bottom-0 overflow-hidden", 
+                style: { 
+                    height: `${height}px`, 
+                    width: `${width}px`, 
+                    backgroundColor: color, 
+                    right: position,
+                    borderRadius: '8px 8px 0 0',
+                    boxShadow: `0 0 20px ${shadowColor}`
+                }
+            }, windowElements); 
+        };
+
+        // Floating Cannon Component with long press function (UPDATED for robustness)
+        const FloatingCannon = ({ openDashboard }) => {
+            const pressTimeout = useRef(null);
+
+            const handlePressStart = (e) => {
+                // Prevent default touch actions (like scrolling/dragging) which interfere with long press
+                if (e.type.startsWith('touch')) {
+                    e.preventDefault();
+                }
+
+                // If a press is already active, ignore (safety check)
+                if (pressTimeout.current) return;
+                
+                pressTimeout.current = setTimeout(() => {
+                    openDashboard();
+                    pressTimeout.current = null; // Clear timeout after action
+                }, LONG_PRESS_THRESHOLD_MS);
+            };
+
+            const handlePressEnd = () => {
+                if (pressTimeout.current) {
+                    clearTimeout(pressTimeout.current);
+                }
+                // We don't need a quick-tap action here, so we just clear the timer if it hasn't fired
+            };
+
+            return e('div', {
+                className: "fixed bottom-4 left-4 z-50 p-3 rounded-full shadow-2xl cursor-pointer transition-all duration-300 transform hover:scale-110 active:scale-95",
+                style: { backgroundColor: PRIMARY_COLOR },
+                onMouseDown: handlePressStart,
+                onMouseUp: handlePressEnd,
+                onMouseLeave: handlePressEnd, // If mouse leaves while holding down
+                onTouchStart: handlePressStart,
+                onTouchEnd: handlePressEnd,
+                title: `اضغط باستمرار (${LONG_PRESS_THRESHOLD_MS / 1000} ثانية) لفتح لوحة البيانات`
+            },
+                e(CannonIcon, { size: 30, className: "text-white drop-shadow-md" })
+            );
+        };
+        
+        // Form progress bar component (Updated for 2 steps)
+        const FormProgress = ({ step, expressChoice }) => {
+            let percentage = 0;
+            let statusText = 'ابدأ بتسجيل بيانات الدعم الأساسية';
+
+            if (step === 1) {
+                percentage = 33;
+                statusText = 'المرحلة الأولى: تسجيل البيانات الأساسية';
+            } else if (step === 2) {
+                percentage = 66;
+                statusText = 'المرحلة الثانية: تحديد المقترح التفصيلي';
+            } else if (step === 'success') {
+                percentage = 100;
+                statusText = 'تم إرسال بياناتك بنجاح!';
+            }
+
+            const displayPercentage = Math.min(100, Math.max(0, percentage));
+            const successColor = '#10b981'; // Tailwind green-500
+            
+            return e('div', { className: "mb-6" },
+                e('div', { className: "flex justify-between mb-1 text-sm font-medium" },
+                    e('span', { style: { color: PRIMARY_COLOR } }, statusText),
+                    e('span', { style: { color: SECONDARY_COLOR } }, `${displayPercentage}%`)
+                ),
+                // Progress bar visualization
+                e('div', { className: "w-full bg-gray-200 rounded-full h-2.5" },
+                    e('div', { 
+                        className: "h-2.5 rounded-full transition-all duration-500 ease-out", 
+                        style: { 
+                            width: `${displayPercentage}%`, 
+                            backgroundColor: displayPercentage === 100 ? successColor : PRIMARY_COLOR,
+                            boxShadow: displayPercentage === 100 ? `0 0 10px ${successColor}` : 'none',
+                        }
+                    })
+                )
+            );
+        };
+        
+        // Contact Form Modal Component (Updated with 2-Step Logic & Modular Firebase)
+        const ComplaintFormModal = ({ isOpen, onClose, db, userId, isFirebaseReady }) => {
+            const [step, setStep] = useState(1);
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const [message, setMessage] = useState('');
+            const [isSuccess, setIsSuccess] = useState(false);
+            const [expressChoice, setExpressChoice] = useState(null); // 'yes', 'no', or null
+            const [initialSubmissionData, setInitialSubmissionData] = useState(null);
+            const [selectedRegion, setSelectedRegion] = useState(REGIONS[0].value);
+
+            const formRef = useRef(null);
+            
+            // Refs for the sequential focus: Name -> Phone -> Region
+            const nameRef = useRef(null);
+            const phoneRef = useRef(null); 
+            const regionRef = useRef(null); 
+            const summaryRef = useRef(null);
+
+            const STEP_ONE_REQUIRED_FIELDS = ['complaintName', 'complaintPhone', 'mostImportantProblem', 'mainRegion', 'subRegion'];
+            
+            // Handler to move focus when 'Enter' is pressed (for fast sequence filling)
+            const handleKeyDownForSequence = (nextRef) => (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault(); // Prevent form submission on Enter
+                    nextRef.current && nextRef.current.focus();
+                }
+            };
+
+            // Function to handle field changes and apply success pulse
+            const handleFieldChange = (e) => {
+                const fieldElement = e.target;
+                if (fieldElement.value.trim() !== '' && fieldElement.type !== 'select-one') {
+                    fieldElement.classList.add('field-success');
+                    setTimeout(() => {
+                        fieldElement.classList.remove('field-success');
+                    }, 500);
+                }
+            };
+            
+            useEffect(() => {
+                if (isOpen) {
+                    setStep(1);
+                    setInitialSubmissionData(null);
+                    setExpressChoice(null);
+                    setMessage('');
+                    setIsSuccess(false);
+                    // Autofocus Name field on Step 1
+                    setTimeout(() => {
+                         nameRef.current && nameRef.current.focus();
+                    }, 100);
+                }
+            }, [isOpen]);
+            
+            useEffect(() => {
+                if (step === 2 && expressChoice === 'yes') {
+                    setTimeout(() => {
+                        summaryRef.current && summaryRef.current.focus();
+                    }, 100);
+                }
+            }, [step, expressChoice]);
+
+            if (!isOpen) return null;
+            
+            // General validation utility (using the helper map)
+            const validateFields = (fields, formData) => {
+                for (const fieldName of fields) {
+                    if (!formData.get(fieldName) || formData.get(fieldName).trim() === '') {
+                        const displayName = FIELD_NAMES_MAP[fieldName] || fieldName;
+                        setMessage(`❌ يرجى ملء الحقل المطلوب: ${displayName}`);
+                        const emptyElement = formRef.current.elements[fieldName];
+                        if (emptyElement) emptyElement.focus();
+                        return false;
+                    }
+                }
+                return true;
+            };
+
+            const handleStepOneSubmit = async (e) => {
+                e.preventDefault(); 
+                setIsSubmitting(true);
+                setMessage('');
+                
+                const formData = new FormData(formRef.current);
+                
+                if (!validateFields(STEP_ONE_REQUIRED_FIELDS, formData)) {
+                    setIsSubmitting(false);
+                    return;
+                }
+                
+                // Store data and move to step 2
+                setInitialSubmissionData({
+                    name: formData.get('complaintName'), 
+                    phone: formData.get('complaintPhone'), 
+                    mostImportantProblem: formData.get('mostImportantProblem'),
+                    mainRegion: formData.get('mainRegion'),
+                    subRegion: formData.get('subRegion'),
+                    userId: userId,
+                });
+
+                setStep(2);
+                setIsSubmitting(false);
+                setMessage('✅ تم تسجيل بياناتك بنجاح. الخطوة الأخيرة: هل لديك مقترح تفصيلي؟');
+            };
+            
+            const handleStepTwoChoice = async (choice) => {
+                setExpressChoice(choice);
+                setMessage('');
+                
+                if (choice === 'no') {
+                    // Finalize submission immediately without summary
+                    await finalizeSubmission(initialSubmissionData, 'لا يوجد ملخص');
+                } else if (choice === 'yes') {
+                    // Wait for summary input (autofocus triggered by useEffect)
+                    setMessage('يرجى كتابة ملخص مقترحك التفصيلي (100 كلمة كحد أقصى).');
+                }
+            };
+            
+            const handleFinalSummarySubmit = async (e) => {
+                 e.preventDefault();
+                 setIsSubmitting(true);
+                 setMessage('');
+                 
+                 const formData = new FormData(formRef.current);
+                 const summary = formData.get('opinionSummary');
+                 
+                 if (!summary || summary.trim() === '') {
+                    setMessage('❌ يرجى ملء ملخص المقترح قبل الإرسال.');
+                    summaryRef.current && summaryRef.current.focus();
+                    setIsSubmitting(false);
+                    return;
+                 }
+                 
+                 await finalizeSubmission(initialSubmissionData, summary);
+            };
+
+            const finalizeSubmission = async (baseData, summary) => {
+                setIsSubmitting(true);
+                
+                if (!isFirebaseReady || !db) {
+                    console.error("Firebase not initialized or DB object is null.");
+                    setMessage('❌ عذراً، لا يمكن إرسال البيانات حالياً (مشكلة تهيئة Firebase).');
+                    setIsSubmitting(false);
+                    return;
+                }
+                
+                // Use the globally exposed modular function for serverTimestamp
+                const finalData = {
+                    ...baseData,
+                    expressProblemChoice: summary === 'لا يوجد ملخص' ? 'no' : 'yes',
+                    opinionSummary: summary, 
+                    timestamp: window.firebaseServerTimestamp(), // FIXED: Using modular function
+                    issueCategory: 'بنية تحتية (غير محدد)',
+                    issueTopic: summary,
+                };
+                
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const collectionPath = `artifacts/${appId}/public/data/complaints`;
+
+                try {
+                    // Use the globally exposed modular function for addDoc
+                    const complaintsCollection = window.firebaseCollection(db, collectionPath);
+                    await window.firebaseAddDoc(complaintsCollection, finalData);
+                    
+                    setIsSuccess(true);
+                    setStep('success'); // Move to final success view
+                    
+                    const successMessage = summary === 'لا يوجد ملخص' 
+                        ? '✅ تم تسجيل دعمك واهتمامك! شكراً جزيلاً لمساهمتك، سيتم إغلاق النافذة تلقائياً.'
+                        : '✅ تم استلام مقترحك التفصيلي! شكراً لك على مساهمتك القيمة.';
+
+                    setMessage(successMessage);
+                    
+                    // Reset and close after delay
+                    setTimeout(() => {
+                        onClose();
+                        setIsSuccess(false);
+                        setMessage('');
+                        setInitialSubmissionData(null); 
+                        setExpressChoice(null);
+                    }, MODAL_CLOSE_TIMEOUT_MS);
+
+                } catch (error) {
+                    console.error("Error finalizing submission: ", error);
+                    setIsSuccess(false);
+                    setMessage(`❌ عذراً، حدث خطأ أثناء إرسال البيانات. يرجى التأكد من قواعد الأمان. (${error.message})`);
+                    setStep(2); // Go back to step 2/choice if error occurs
+                } finally {
+                    // Only turn off submitting if we aren't immediately closing on success
+                    if (step !== 'success') setIsSubmitting(false);
+                }
+            };
+
+            // Determine content based on the step
+            let modalContent;
+            
+            if (step === 1) {
+                // STEP 1: Initial Form - Required Data
+                modalContent = e('form', { onSubmit: handleStepOneSubmit, ref: formRef },
+                    
+                    // Name and Phone fields
+                    e('div', { className: "grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4" },
+                        e('div', null,
+                            e('label', { htmlFor: "complaintName", className: "block text-sm font-medium text-gray-700 mb-1" }, 'الاسم الكامل (مطلوب)'),
+                            e('input', { 
+                                ref: nameRef, // Autofocus target
+                                type: "text", 
+                                id: "complaintName", 
+                                name: "complaintName", 
+                                className: "w-full p-3 border rounded-lg transition duration-150 focus:ring-2 focus:ring-red-300", 
+                                disabled: isSubmitting, 
+                                required: true,
+                                onChange: handleFieldChange, 
+                                onKeyDown: handleKeyDownForSequence(phoneRef), // <-- New: Focus Phone on Enter
+                                placeholder: "الاسم كاملاً"
+                            })
+                        ),
+                        e('div', null,
+                            e('label', { htmlFor: "complaintPhone", className: "block text-sm font-medium text-gray-700 mb-1" }, 'رقم الهاتف (مطلوب)'),
+                            e('input', { 
+                                ref: phoneRef, // <-- New Ref
+                                type: "tel", 
+                                id: "complaintPhone", 
+                                name: "complaintPhone", 
+                                className: "w-full p-3 border rounded-lg transition duration-150 focus:ring-2 focus:ring-red-300", 
+                                disabled: isSubmitting, 
+                                required: true, 
+                                onChange: handleFieldChange,
+                                onKeyDown: handleKeyDownForSequence(regionRef), // <-- New: Focus Region on Enter
+                                placeholder: "01X-XXXX-XXXX"
+                            })
+                        )
+                    ),
+                    
+                    // Region and Sub-Region Selects
+                    e('div', { className: "grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4" },
+                        e('div', null,
+                            e('label', { htmlFor: "mainRegion", className: "block text-sm font-medium text-gray-700 mb-1" }, 'المنطقة الرئيسية (مطلوب)'),
+                            e('select', {
+                                ref: regionRef, // <-- New Ref
+                                id: "mainRegion",
+                                name: "mainRegion",
+                                className: "w-full p-3 border rounded-lg focus:ring-2 focus:ring-red-300 transition duration-150 bg-white",
+                                required: true,
+                                disabled: isSubmitting,
+                                onChange: (e) => { setSelectedRegion(e.target.value); handleFieldChange(e); }
+                            },
+                                REGIONS.map(r => e('option', { key: r.value, value: r.value }, r.label))
+                            )
+                        ),
+                        e('div', null,
+                            e('label', { htmlFor: "subRegion", className: "block text-sm font-medium text-gray-700 mb-1" }, 'المنطقة الفرعية (مطلوب)'),
+                            e('select', {
+                                id: "subRegion",
+                                name: "subRegion",
+                                className: "w-full p-3 border rounded-lg focus:ring-2 focus:ring-red-300 transition duration-150 bg-white",
+                                required: true,
+                                disabled: isSubmitting,
+                                onChange: handleFieldChange
+                            },
+                                (SUB_REGIONS[selectedRegion] || []).map(s => e('option', { key: s.value, value: s.value }, s.label))
+                            )
+                        )
+                    ),
+
+                    // Most Important Problem
+                    e('div', { className: "mb-6" },
+                        e('label', { htmlFor: "mostImportantProblem", className: "block text-sm font-medium text-gray-700 mb-1" }, 'المشكلة الأكثر أهمية لك (مطلوب)'),
+                        e('input', { 
+                            type: "text", 
+                            id: "mostImportantProblem", 
+                            name: "mostImportantProblem", 
+                            className: "w-full p-3 border rounded-lg focus:ring-2 focus:ring-yellow-500 transition duration-150", 
+                            required: true,
+                            disabled: isSubmitting,
+                            onChange: handleFieldChange,
+                            placeholder: "مثال: نقص الخدمات الطبية، أزمة التوظيف"
+                        })
+                    ),
+
+                    // Submit Button for Step 1
+                    e('button', { 
+                        type: "submit", 
+                        className: "w-full py-3 px-8 rounded-full text-lg font-bold text-white transition duration-300 transform hover:scale-[1.01] shadow-lg",
+                        style: { 
+                            backgroundColor: PRIMARY_COLOR, 
+                            opacity: isSubmitting ? 0.7 : 1 
+                        },
+                        disabled: isSubmitting
+                    }, 
+                        isSubmitting ? e('div', { className: "flex justify-center items-center" },
+                            e('svg', { className: "animate-spin -ml-1 mr-3 h-5 w-5 text-white", xmlns: "http://www.w3.org/2000/svg", fill: "none", viewBox: "0 0 24 24" },
+                                e('circle', { className: "opacity-25", cx: "12", cy: "12", r: "10", stroke: "currentColor", strokeWidth: "4" }),
+                                e('path', { className: "opacity-75", fill: "currentColor", d: "M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" })
+                            ), 'جاري تأكيد البيانات...'
+                        ) : 'تأكيد تسجيل الدعم والانتقال للمرحلة التالية'
+                    )
+                );
+            } 
+            
+            else if (step === 2) {
+                // STEP 2: Conditional Question / Summary Input
+                modalContent = e('form', { onSubmit: handleFinalSummarySubmit, ref: formRef },
+                    
+                    e('div', { 
+                        className: "p-4 border-l-4 rounded-lg mb-6 text-center", 
+                        style: { borderColor: SECONDARY_COLOR, backgroundColor: '#fffbe6' } 
+                    },
+                        e('p', { className: "block text-base font-semibold text-gray-800 mb-3" },
+                            'هل تريد أن تعبر عن مشكلة تلمسك شخصيًا أو مقترح تفصيلي لتبنيه برلمانيًا؟'
+                        ),
+                        e('div', { className: "flex flex-col sm:flex-row gap-4 radio-container" },
+                            e('input', { 
+                                type: "radio", 
+                                id: "expressYes", 
+                                name: "expressProblem", 
+                                value: "yes", 
+                                checked: expressChoice === 'yes',
+                                onChange: () => handleStepTwoChoice('yes'), 
+                                disabled: isSubmitting,
+                            }),
+                            e('label', { htmlFor: "expressYes", className: "flex-1" }, 'نعم، أريد إضافة مقترح'),
+
+                            e('input', { 
+                                type: "radio", 
+                                id: "expressNo", 
+                                name: "expressProblem", 
+                                value: "no", 
+                                checked: expressChoice === 'no',
+                                onChange: () => handleStepTwoChoice('no'),
+                                disabled: isSubmitting,
+                            }),
+                            e('label', { htmlFor: "expressNo", className: "flex-1" }, 'لا، شكراً لك (إنهاء العملية)')
+                        )
+                    ),
+                    
+                    // Conditional Summary Field (Shown only if 'yes' is selected)
+                    expressChoice === 'yes' && e('div', { 
+                        key: "summary-field-container",
+                        className: "mb-6 p-4 border rounded-lg",
+                        style: { borderColor: PRIMARY_COLOR, transition: 'all 0.3s' } 
+                    },
+                        e('label', { htmlFor: "opinionSummary", className: "block text-sm font-medium text-gray-700 mb-1" }, 'ملخص رأيك أو مقترحك (مطلوب)'),
+                        e('textarea', { 
+                            ref: summaryRef,
+                            id: "opinionSummary", 
+                            name: "opinionSummary", 
+                            rows: "3", 
+                            className: "w-full p-3 border rounded-lg focus:ring-2 focus:ring-red-500 transition duration-150", 
+                            required: true,
+                            disabled: isSubmitting,
+                            onChange: handleFieldChange,
+                            placeholder: "يرجى كتابة ملخص مختصر (100 كلمة كحد أقصى)"
+                        }),
+                        
+                        // Final Submit Button for Step 2 (Yes path)
+                        e('button', { 
+                            type: "submit", 
+                            className: "mt-4 w-full py-3 px-8 rounded-full text-lg font-bold text-white transition duration-300 transform hover:scale-[1.01] shadow-lg",
+                            style: { 
+                                backgroundColor: SECONDARY_COLOR, 
+                                color: PRIMARY_COLOR,
+                                opacity: isSubmitting ? 0.7 : 1 
+                            },
+                            disabled: isSubmitting
+                        }, 
+                            isSubmitting ? 'جاري إرسال المقترح...' : 'إرسال المقترح التفصيلي'
+                        )
+                    )
+                );
+            }
+            
+            else if (step === 'success') {
+                // FINAL SUCCESS VIEW
+                modalContent = e('div', { className: "text-center py-10" },
+                    e('div', { className: "mb-4 mx-auto w-20 h-20 rounded-full flex items-center justify-center", style: { backgroundColor: '#10b981' } },
+                        e('svg', { className: "w-10 h-10 text-white", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg" },
+                            e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "2", d: "M5 13l4 4L19 7" })
+                        )
+                    ),
+                    e('h3', { className: "text-2xl font-bold mb-3", style: { color: PRIMARY_COLOR } }, 'تم بنجاح!'),
+                    e('p', { className: "text-gray-700" }, message),
+                    e('button', { 
+                        onClick: onClose,
+                        className: "mt-6 py-2 px-6 rounded-full font-bold text-white",
+                        style: { backgroundColor: PRIMARY_COLOR }
+                    }, 'إغلاق')
+                );
+            }
+
+            // Modal Structure using React.createElement
+            return e('div', { className: `modal-overlay ${isOpen ? 'open' : ''}`, onClick: onClose },
+                e('div', { className: "modal-content", onClick: e => e.stopPropagation() },
+                    e('div', { className: "p-6" },
+                        e('div', { className: "flex justify-between items-center border-b pb-4 mb-4" },
+                            e('h2', { className: "text-3xl font-bold", style: { color: PRIMARY_COLOR } }, 'مرحباً بك!'),
+                            e('button', { onClick: onClose, className: "text-gray-500 hover:text-gray-800 text-3xl font-light" }, '×')
+                        ),
+                        
+                        e('p', { className: "text-gray-600 mb-6 text-center" }, 
+                            step === 1 ? 'يرجى ملء بياناتك لتأكيد الدعم والمتابعة.' : 
+                            step === 2 ? 'شكراً لتسجيل البيانات. ما هي خطوتك التالية؟' : 'شكراً لك.'
+                        ),
+                        
+                        e(FormProgress, { step: step, expressChoice: expressChoice }),
+                        
+                        // ** SECURITY WARNING: Anonymous Auth Note **
+                        e('p', { className: "text-red-500 text-xs mb-4 p-2 border border-red-200 rounded-lg" }, 
+                            '🔴 ملاحظة أمنية: هذا النظام يستخدم المصادقة المجهولة، لضمان دقة البيانات وحمايتها من الروبوتات (Spam)، يفضل إضافة نظام تحقق (مثل reCAPTCHA) قبل النشر العام.'
+                        ),
+                        
+                        // Status Messages
+                        message && step !== 'success' && e('div', { 
+                            className: `p-3 rounded-lg text-center font-semibold mb-4 ${isSuccess ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`
+                        }, message),
+                        
+                        modalContent // Dynamic content based on step
+                    )
+                )
+            );
+        };
+        
+        // Dashboard Modal Component (MOCKUP)
+        const DashboardModal = ({ isOpen, onClose, candidateData, userId }) => { 
+            if (!isOpen) return null;
+
+            return e('div', { className: `modal-overlay ${isOpen ? 'open' : ''}`, onClick: onClose },
+                e('div', { className: "modal-content bg-gradient-to-br from-gray-900 to-gray-700 text-white shadow-2xl border border-yellow-500", onClick: e => e.stopPropagation() },
+                    e('div', { className: "p-6 text-center" },
+                        e('div', { className: "flex justify-between items-center border-b pb-4 mb-6 border-gray-600" },
+                            e('h2', { className: "text-3xl font-bold", style: { color: SECONDARY_COLOR } }, 'لوحة بيانات المرشح'),
+                            e('button', { onClick: onClose, className: "text-gray-300 hover:text-white text-3xl font-light" }, '×')
+                        ),
+                        
+                        e('div', { className: "mb-6" },
+                            e('img', { 
+                                src: candidateData.image, // Using the provided image
+                                alt: candidateData.name, 
+                                className: "w-32 h-32 rounded-full mx-auto mb-4 object-cover ring-4 ring-yellow-500 shadow-lg" 
+                            }),
+                            e('h3', { className: "text-3xl font-bold", style: { color: 'white' } }, candidateData.name),
+                            e('p', { className: "text-lg text-gray-300" }, candidateData.title),
+                             // Displaying UserId as per instructions
+                            userId && e('div', { className: "mt-4 p-2 bg-gray-800 rounded-lg text-xs break-words" },
+                                e('span', { className: "text-yellow-500 font-semibold" }, 'معرف المستخدم (UID): '),
+                                e('span', { className: "text-gray-300" }, userId)
+                            )
+                        ),
+
+                        e('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-4 mb-8" },
+                            e('div', { className: "p-4 bg-gray-800 rounded-lg shadow-md border border-red-700" },
+                                e('p', { className: "text-sm text-gray-400" }, 'إجمالي المؤيدين'),
+                                e('p', { className: "text-3xl font-bold", style: { color: SECONDARY_COLOR } }, '12,345')
+                            ),
+                            e('div', { className: "p-4 bg-gray-800 rounded-lg shadow-md border border-red-700" },
+                                e('p', { className: "text-sm text-gray-400" }, 'إجمالي الشكاوى/المقترحات'),
+                                e('p', { className: "text-3xl font-bold", style: { color: SECONDARY_COLOR } }, '876')
+                            ),
+                            e('div', { className: "p-4 bg-gray-800 rounded-lg shadow-md border border-red-700" },
+                                e('p', { className: "text-sm text-gray-400" }, 'أكثر منطقة نشاطاً'),
+                                e('p', { className: "text-2xl font-bold", style: { color: SECONDARY_COLOR } }, 'الغردقة')
+                            ),
+                            e('div', { className: "p-4 bg-gray-800 rounded-lg shadow-md border border-red-700" },
+                                e('p', { className: "text-sm text-gray-400" }, 'أهم قضية مطروحة'),
+                                e('p', { className: "text-2xl font-bold", style: { color: SECONDARY_COLOR } }, 'التوظيف')
+                            )
+                        ),
+
+                        e('button', { 
+                            onClick: onClose,
+                            className: "mt-4 py-3 px-8 rounded-full font-bold text-white bg-red-700 hover:bg-red-800 transition duration-300"
+                        }, 'إغلاق لوحة البيانات')
+                    )
+                )
+            );
+        };
+
+        // ======== Main Application Component (Unchanged) ========
+        const App = () => {
+          const [scrollY, setScrollY] = useState(0);
+          const [isComplaintModalOpen, setIsComplaintModalOpen] = useState(false);
+          const [isDashboardModalOpen, setIsDashboardModalOpen] = useState(false); 
+          const [firebaseReady, setFirebaseReady] = useState(false);
+          const [db, setDb] = useState(null);
+          const [auth, setAuth] = useState(null);
+          const [userId, setUserId] = useState(null);
+          const [isUserEngaged, setIsUserEngaged] = useState(false); 
+          const cityRef = useRef(null);
+          const rootRef = useRef(null);
+          const autoScrollActive = useRef(false); 
+
+          const TEXT_COLOR_DARK = 'text-gray-800';
+          const TEXT_COLOR_LIGHT = 'text-gray-300';
+
+          const openDashboardPage = () => { 
+              setIsDashboardModalOpen(true);
+          };
+          
+          const closeDashboardModal = () => { 
+              setIsDashboardModalOpen(false);
+          };
+
+          const scrollToEndSlowly = () => {
+              if (!rootRef.current || autoScrollActive.current || isUserEngaged) return; 
+              
+              autoScrollActive.current = true; 
+
+              const duration = SCROLL_DURATION_MS; 
+              const start = window.scrollY;
+              const end = rootRef.current.scrollHeight - window.innerHeight; 
+              const startTime = performance.now();
+
+              const animateScroll = (currentTime) => {
+                  const elapsed = currentTime - startTime;
+                  const progress = Math.min(1, elapsed / duration); 
+
+                  const easedProgress = 1 - Math.pow(1 - progress, 2); 
+
+                  window.scrollTo(0, start + (end - start) * easedProgress);
+
+                  if (progress < 1) {
+                      requestAnimationFrame(animateScroll);
+                  } else {
+                      autoScrollActive.current = false;
+                      if (firebaseReady && !isComplaintModalOpen) {
+                          setIsComplaintModalOpen(true);
+                      }
+                  }
+              };
+
+              requestAnimationFrame(animateScroll);
+          };
+
+          // 1. Firebase Initialization and Authentication (UPDATED for Modular V10)
+          useEffect(() => {
+            // Check if modular functions are available (ensuring script type="module" loaded)
+            if (typeof window.firebaseApp !== 'function') {
+                console.error("Firebase modular functions not available. Skipping DB connection.");
+                setFirebaseReady(true); 
+                return;
+            }
+            
+            let firebaseConfig = FALLBACK_FIREBASE_CONFIG; 
+            
+            try {
+                const globalConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+                if (globalConfig && globalConfig.apiKey) {
+                    firebaseConfig = globalConfig;
+                } else {
+                    console.warn("CRITICAL: Using fallback config. API Key might be exposed or non-functional. Ensure __firebase_config is set.");
+                }
+            } catch (e) {
+                console.error("Failed to parse __firebase_config, using fallback config:", e);
+            }
+
+            if (!firebaseConfig.apiKey || firebaseConfig.apiKey === 'PLACEHOLDER_FIREBASE_API_KEY') {
+                console.error("Firebase API key is missing or is a placeholder. Database operations will fail.");
+                setFirebaseReady(true); 
+                return;
+            }
+
+            try {
+                // Initialize services using global modular functions
+                const app = window.firebaseApp(firebaseConfig, 'primaryApp');
+                const firestore = window.getFirebaseFirestore(app); 
+                const firebaseAuth = window.getFirebaseAuth(app); 
+                
+                setDb(firestore);
+                setAuth(firebaseAuth);
+
+                const authenticate = async () => {
+                    try {
+                        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                        let user;
+                        
+                        if (initialAuthToken) {
+                            try {
+                                const userCredential = await window.firebaseSignInWithCustomToken(firebaseAuth, initialAuthToken);
+                                user = userCredential.user;
+                            } catch (tokenError) {
+                                console.warn("Custom token sign-in failed, falling back to anonymous:", tokenError);
+                                const anonymousCredential = await window.firebaseSignInAnonymously(firebaseAuth);
+                                user = anonymousCredential.user;
+                            }
+                        } else {
+                            const anonymousCredential = await window.firebaseSignInAnonymously(firebaseAuth);
+                            user = anonymousCredential.user;
+                        }
+
+                        if (user) {
+                            setUserId(user.uid);
+                        }
+                    } catch (e) {
+                        console.error("Firebase Authentication failed completely:", e);
+                    } finally {
+                        setFirebaseReady(true); 
+                    }
+                };
+                
+                authenticate();
+            } catch (e) {
+                console.error("Firebase Initialization Failed (Fatal Error handled):", e);
+                setFirebaseReady(true); 
+            }
+          }, []);
+
+          // 2. Scroll/Interaction Handlers
+          useEffect(() => {
+            let timeoutId;
+            let autoScrollTimeoutId;
+            
+            const handleScroll = () => { 
+                const currentScrollY = window.scrollY;
+                setScrollY(currentScrollY); 
+                if (currentScrollY > 0) {
+                    setIsUserEngaged(true); 
+                }
+            };
+            
+            const handleUserInteraction = () => {
+                setIsUserEngaged(true);
+            };
+
+            const checkScrollEnd = () => {
+                if (!rootRef.current) return;
+                
+                const distanceFromBottom = rootRef.current.scrollHeight - (window.scrollY + window.innerHeight);
+
+                if (distanceFromBottom < 50 && !isComplaintModalOpen && firebaseReady) {
+                    clearTimeout(timeoutId);
+                    timeoutId = setTimeout(() => {
+                        setIsComplaintModalOpen(true);
+                    }, 500); 
+                }
+            };
+
+            const initiateAutoScroll = () => {
+                autoScrollTimeoutId = setTimeout(() => {
+                    if (window.scrollY === 0 && !isUserEngaged && rootRef.current && !autoScrollActive.current) {
+                        scrollToEndSlowly(); 
+                    }
+                }, AUTO_SCROLL_DELAY_MS); 
+            };
+
+            window.addEventListener('scroll', handleScroll);
+            window.addEventListener('scroll', checkScrollEnd); 
+            window.addEventListener('click', handleUserInteraction); 
+            window.addEventListener('touchstart', handleUserInteraction); 
+            handleScroll(); 
+            
+            if (!isUserEngaged) {
+                initiateAutoScroll(); 
+            }
+            
+            return () => {
+                clearTimeout(timeoutId);
+                clearTimeout(autoScrollTimeoutId); 
+                window.removeEventListener('scroll', handleScroll);
+                window.removeEventListener('scroll', checkScrollEnd);
+                window.removeEventListener('click', handleUserInteraction); 
+                window.removeEventListener('touchstart', handleUserInteraction); 
+            };
+          }, [isComplaintModalOpen, firebaseReady, isUserEngaged]); 
+
+          const openComplaintModal = (e) => {
+              e.preventDefault();
+              if (firebaseReady) {
+                  setIsComplaintModalOpen(true);
+              } else {
+                  // Fallback message for Firebase not ready
+                  console.warn("Firebase not ready. Please wait a moment.");
+              }
+          };
+
+          const closeComplaintModal = () => {
+              setIsComplaintModalOpen(false);
+          };
+
+          const getScrollProgress = () => {
+            if (!cityRef.current || !rootRef.current) return 0;
+            const element = cityRef.current;
+            const elementHeight = element.offsetHeight;
+            const startScrollY = element.offsetTop - (window.innerHeight * 0.8);
+            const endScrollY = element.offsetTop + elementHeight - (window.innerHeight * 0.1);
+
+            let progress = (scrollY - startScrollY) / (endScrollY - startScrollY);
+            return Math.max(0, Math.min(1, progress));
+          };
+          
+          const progress = getScrollProgress();
+          const cityTranslateY = 100 - (progress * 100); 
+          const dustOpacity = Math.max(0, 1 - (progress * 2)); 
+          const contentOpacity = Math.min(1, progress * 1.5); 
+          const headerOpacity = Math.min(1, (scrollY - 100) / 100);
+          
+          const backgroundInterpolation = progress * 255; 
+          const backgroundColor = scrollY > 10 ? `rgb(${backgroundInterpolation}, ${backgroundInterpolation}, ${backgroundInterpolation})` : '#0d1a26';
+          
+          const textPrimaryColor = scrollY > 10 ? TEXT_COLOR_DARK : TEXT_COLOR_LIGHT;
+          const textHeadingColor = scrollY > 10 ? PRIMARY_COLOR : 'white';
+
+          // Helper components
+          const VisionCard = ({ icon, title, description }) => e('div', { 
+              className: "p-6 bg-white rounded-xl shadow-lg hover:shadow-2xl transition duration-300 transform hover:-translate-y-1 border-b-4 border-[#C8102E]" 
+          },
+              e('div', { className: "flex justify-center items-center mb-4" },
+                  e('svg', { className: "w-12 h-12", style: { fill: PRIMARY_COLOR }, viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg" },
+                      e('path', { d: icon })
+                  )
+              ),
+              e('h3', { className: "text-xl font-bold mb-3", style: { color: PRIMARY_COLOR } }, title),
+              e('p', { className: "text-gray-600" }, description)
+          );
+
+          const PriorityIssue = ({ title, description }) => e('div', { className: "flex items-start space-x-4 space-x-reverse" },
+              e('span', { className: "text-2xl mt-1", style: { color: SECONDARY_COLOR } }, '★'),
+              e('div', null,
+                  e('h4', { className: "text-xl font-bold text-white mb-1", style: { color: SECONDARY_COLOR } }, `${title}:`),
+                  e('p', { className: "text-gray-300 text-lg" }, description)
+              )
+          );
+
+            // Candidate data for dashboard (NEW)
+            const candidateDashboardData = {
+                name: "عادل أبو لمون",
+                title: "مرشح الشعب عن الغردقة-رأس غارب",
+                // Placeholder image for Adel (remove background)
+                // IMPORTANT: Replace this with the actual URL of Adel's image with removed background.
+                image: 'https://via.placeholder.com/150/FFD700/C8102E?text=عادل' 
+            };
+
+          return e('div', { dir: "rtl", ref: rootRef, className: `transition-colors duration-500`, style: { backgroundColor: backgroundColor } },
+            
+            // Dynamic Header/Navigation
+            e('nav', { 
+              className: `fixed top-0 right-0 left-0 z-50 transition-all duration-300 ${scrollY > 100 ? 'bg-white shadow-xl' : 'bg-transparent'}`
+            },
+              e('div', { className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex justify-between items-center" },
+                
+                // Logo and Name
+                e('a', { 
+                  href: "#", 
+                  onClick: (e) => { e.preventDefault(); window.scrollTo(0, 0); },
+                  className: "flex items-center space-x-4 space-x-reverse cursor-pointer group"
+                },
+                  e('div', { 
+                    className: "text-2xl font-black flex items-center transform origin-right transition-all duration-300 group-hover:text-yellow-500", 
+                    style: { color: scrollY > 100 ? PRIMARY_COLOR : 'white' }
+                  },
+                    'عادل أبو لمون',
+                    e('span', { className: `text-sm ml-2 font-semibold ${scrollY > 100 ? 'text-yellow-500' : 'text-yellow-400'}` }, ' (الرقم 2)')
+                  )
+                ),
+                
+                e('div', { className: "flex items-center space-x-4 space-x-reverse" },
+                  e('div', { 
+                    className: `text-gray-700 transition-opacity duration-300 hidden md:block`,
+                    style: { opacity: headerOpacity }
+                  },
+                    e('a', { href: "#vision", className: "mx-2 hover:text-red-700 font-semibold" }, 'رؤيتنا'),
+                    e('a', { href: "#issues", className: "mx-2 hover:text-red-700 font-semibold" }, 'القضايا'),
+                    e('button', { onClick: openComplaintModal, className: "mx-2 hover:text-red-700 font-semibold" }, 'ابدي رأيك')
+                  )
+                ),
+                
+                // Support Button
+                e('button', { 
+                  onClick: openComplaintModal,
+                  className: `inline-block py-2 px-5 rounded-full font-bold transition-all duration-300 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 shadow-lg ${scrollY > 100 ? 'bg-yellow-500 text-white hover:bg-yellow-600 focus:ring-yellow-500 focus:ring-offset-white shadow-yellow-300/50' : 'bg-white text-gray-900 hover:bg-gray-200 focus:ring-white focus:ring-offset-[#0d1a26]'}`
+                }, 'سجل دعمك')
+              )
+            ),
+
+            // Section 1: Dynamic Scene (Rising City)
+            e('section', { 
+              ref: cityRef,
+              className: "relative h-[100vh] flex flex-col justify-end items-center overflow-hidden pt-16",
+              style: { backgroundColor: '#0d1a26' }
+            },
+              e('div', { 
+                  className: "star-background",
+                  style: { 
+                      transform: `translateY(${scrollY * 0.1}px)`,
+                      opacity: Math.max(0.1, 1 - progress * 1.5)
+                  }
+              }),
+              
+              // Buildings rising based on scroll
+              e('div', { 
+                className: "absolute bottom-0 w-full h-[50%] z-30 transition-transform-rotate",
+                style: { transform: `translateY(${cityTranslateY}%)` }
+              },
+                // Foreground Buildings (Now passing progress to light up windows)
+                e(Building, { height: 250, width: 150, color: "#1b2e3d", position: "10%", shadowColor: "#1b2e3d80", progress: progress }),
+                e(Building, { height: 350, width: 200, color: "#152636", position: "25%", shadowColor: "#15263680", progress: progress }),
+                e(Building, { height: 400, width: 120, color: "#1b2e3d", position: "40%", shadowColor: "#1b2e3d80", progress: progress }),
+                e(Building, { height: 300, width: 180, color: "#152636", position: "55%", shadowColor: "#15263680", progress: progress }),
+                e(Building, { height: 200, width: 100, color: "#1b2e3d", position: "75%", shadowColor: "#1b2e3d80", progress: progress }),
+
+                // Dust/Fog layer
+                e('div', { 
+                  className: "absolute bottom-0 w-full h-full",
+                  style: { 
+                      background: `linear-gradient(to top, rgba(200, 16, 46, 0.5) 0%, rgba(255, 215, 0, 0.1) 40%, transparent 80%)`,
+                      opacity: dustOpacity,
+                      transition: 'opacity 0.7s ease-out'
+                  }
+                })
+              ),
+
+              // Main Content (Logo and Message)
+              e('div', { className: "relative z-40 mb-20 text-center p-4" },
+                e('div', { 
+                  className: "transform transition-opacity duration-700",
+                  style: { opacity: contentOpacity }
+                },
+                  e('div', { className: "flex items-center justify-center mb-4" },
+                    e(CannonIcon, { size: 60, className: "text-[#FFD700] ml-3 gold-glow" }),
+                    e('h1', { className: "text-7xl font-black drop-shadow-lg leading-tight", style: {color: PRIMARY_COLOR} }, 'عادل أبو لمون')
+                  ),
+                  e('p', { className: "text-3xl font-light text-gray-300 mb-8 gold-glow" },
+                    'مرشح الشعب عن ', e('span', { className: "text-[#FFD700] font-extrabold" }, 'الغردقة-رأس غارب')
+                  )
+                ),
+
+                e('div', { 
+                  className: "mt-12 transition-all duration-700 flex justify-center flex-wrap gap-4",
+                  style: { 
+                    opacity: contentOpacity, 
+                    transform: `scale(${Math.max(0.8, progress)})` 
+                  }
+                },
+                  // Support Button (Updated friendly text)
+                  e('button', { 
+                    onClick: openComplaintModal,
+                    className: "inline-block w-80 py-4 px-8 rounded-full text-xl font-bold text-white bg-[#C8102E] hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-300 shadow-red-500/50 shadow-2xl transition duration-300 transform hover:-translate-y-1"
+                  }, 'سجل دعمك وتأكيد صوتك (الرقم 2)'),
+                  // Opinion Button
+                  e('button', { 
+                      onClick: openComplaintModal,
+                      className: "inline-block w-80 py-4 px-8 rounded-full text-xl font-bold text-white bg-[#FFD700] hover:bg-yellow-600 focus:outline-none focus:ring-4 focus:ring-yellow-300 shadow-yellow-500/50 shadow-2xl transition duration-300 transform hover:-translate-y-1"
+                  }, 'ابدي رأيك')
+                )
+              ),
+
+              // Bouncing arrow to encourage scrolling
+              e('div', { className: "absolute bottom-5 z-40 animate-bounce transition-opacity duration-500", style: { opacity: Math.max(0, 1 - progress * 4) } },
+                e('svg', { className: "w-10 h-10 text-[#FFD700] gold-glow", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg" },
+                    e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "2", d: "M19 9l-7 7-7-7" })
+                )
+              )
+            ),
+
+            
+
+e('section', { id: "vision", className: "py-20" },
+              e('div', { className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center" },
+                  e('h2', { className: `text-4xl font-extrabold mb-4 transition-colors duration-500`, style: { color: textHeadingColor } }, 'رؤيتنا: النهوض بالمحافظة'),
+                  e('p', { className: `text-xl mb-12 max-w-3xl mx-auto ${textPrimaryColor} transition-colors duration-500` }, 'نؤمن بأن البحر الأحمر تستحق أن تكون واجهة مصر السياحية والاستثمارية الأولى. برنامجنا يركز على تفعيل دور البرلمان لخدمة المواطن وليس العكس.'),
+
+                  e('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-10" },
+                      
+
+e(VisionCard, { 
+                          // Icon: Home/Development
+                          icon: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",
+                          title: "التنمية الشاملة", 
+                          description: "التركيز على مشروعات البنية التحتية والمرافق لرفع جودة حياة المواطنين في كل المدن."
+                      }),
+                      
+
+e(VisionCard, { 
+                          // Icon: Person/Account for Representation
+                          icon: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
+                          title: "التمثيل الفعال", 
+                          description: "ضمان توصيل صوت المواطن بصدق وقوة تحت قبة البرلمان، والعمل على سن تشريعات تخدم المنطقة."
+                      }),
+                      
+
+e(VisionCard, { 
+                          // Icon: Shield/Security for Anti-Corruption
+                          icon: "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 19.83c-4.14-1.11-7.14-5.31-7.14-10.83V6.3l7.14-3.14 7.14 3.14v3.7c0 5.52-3 9.72-7.14 10.83z",
+                          title: "مكافحة الفساد", 
+                          description: "مواجهة أي شكل من أشكال الإهمال أو الفساد الإداري الذي يعرقل مسيرة التنمية والعدالة الاجتماعية."
+                      })
+                  )
+              )
+            ),
+
+            
+
+e('section', { id: "issues", className: "py-20 bg-gray-900" },
+              e('div', { className: "max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center" },
+                  e('h2', { className: "text-4xl font-extrabold text-white mb-4" }, 'قضايا ذات أولوية'),
+                  e('p', { className: "text-xl mb-12 text-gray-400 max-w-3xl mx-auto" }, 'هذه هي أهم القضايا التي سيتم تبنيها بناءً على المسح الميداني لمتطلبات المحافظة.'),
+
+                  // Issues list
+                  e('div', { className: "text-right space-y-8 p-8 rounded-xl bg-gray-800 shadow-2xl" },
+                      e(PriorityIssue, { 
+                          title: "ملف التوظيف والأيدي العاملة", 
+                          description: "إلزام الشركات والمستثمرين بتعيين نسبة كافية من أبناء المحافظة في المشروعات القائمة والجديدة."
+                      }),
+                      e(PriorityIssue, { 
+                          title: "تطوير الخدمات الصحية", 
+                          description: "تحسين جودة المستشفيات والوحدات الصحية وتوفير الأطباء المتخصصين في مدن الجنوب."
+                      }),
+                      e(PriorityIssue, { 
+                          title: "أزمة الإسكان والأراضي", 
+                          description: "العمل على توفير أراضٍ ووحدات سكنية بأسعار مناسبة للمواطنين المستحقين، ومراجعة تخصيصات الأراضي."
+                      }),
+                      e(PriorityIssue, { 
+                          title: "دعم قطاع السياحة والمستثمرين", 
+                          description: "تذليل كافة العقبات البيروقراطية أمام الاستثمار الجاد، وتطوير البنية التحتية للمواقع السياحية."
+                      })
+                  )
+,
+                  // Call to Action
+                  e('div', { className: "mt-16 text-center" },
+                      e('h3', { className: "text-3xl font-extrabold text-white mb-6" }, 'صوتك هو قوتنا الحقيقية!'),
+                      e('div', { className: "flex justify-center flex-wrap gap-4" },
+                          e('button', { 
+                              onClick: openComplaintModal,
+                              className: "py-4 px-10 rounded-full text-xl font-bold text-gray-900 bg-[#FFD700] hover:bg-yellow-600 focus:outline-none focus:ring-4 focus:ring-yellow-300 shadow-2xl transition duration-300 transform hover:scale-105"
+                          }, 'ابدي رأيك'),
+                          e('button', { 
+                              onClick: openComplaintModal,
+                              className: "py-4 px-10 rounded-full text-xl font-bold text-white bg-[#C8102E] hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-300 shadow-red-500/50 shadow-2xl transition duration-300 transform hover:scale-105"
+                          }, 'سجل دعمك (الرقم 2)')
+                      )
+                  )
+
+              )
+            ),
+            
+            
+
+e('footer', { className: "bg-white py-6 border-t border-gray-200" },
+              e('div', { className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm text-gray-500" },
+                  e('p', null, 'جميع الحقوق محفوظة © 2024 | حملة عادل أبو لمون'),
+                  e('p', { className: "mt-1" }, 'الرمز الانتخابي: 2 - الدائرة الرابعة (الغردقة-رأس غارب)')
+              )
+            ),
+
+            
+            
+
+e(FloatingCannon, { openDashboard: openDashboardPage }),
+
+            
+
+e(ComplaintFormModal, { 
+                isOpen: isComplaintModalOpen, 
+                onClose: closeComplaintModal, 
+                db: db, 
+                userId: userId, 
+                isFirebaseReady: firebaseReady
+            }),
+
+            
+
+e(DashboardModal, {
+                isOpen: isDashboardModalOpen,
+                onClose: closeDashboardModal,
+                candidateData: candidateDashboardData,
+                userId: userId // Passing userId to dashboard
+            })
+
+          );
+        };
+
+        ReactDOM.createRoot(document.getElementById('root')).render(e(App));
+    </script>
+</body>
+</html>
