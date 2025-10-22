@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حملة المشاركة المجتمعية</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div id="hero-section">
+        <div class="hero-content">
+            <div class="cannon-container">
+                <div id="cannon" class="cannon">🎯</div>
+            </div>
+            <h1 class="main-title">معاً نبني المستقبل</h1>
+            <p class="hero-subtitle">صوتك مهم.. شاركنا رؤيتك</p>
+            <div class="scroll-indicator">⬇</div>
+        </div>
+    </div>
+
+    <div id="form-section">
+        <div class="container">
+            <h2 class="section-title">شاركنا رأيك</h2>
+            
+            <form id="mainForm">
+                <div class="form-group">
+                    <label for="name">الاسم</label>
+                    <input type="text" id="name" name="name" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">رقم الهاتف</label>
+                    <input type="tel" id="phone" name="phone" placeholder="01xxxxxxxxx" pattern="01[0-9]{9}" required>
+                    <small>يجب أن يبدأ بـ 01 ويتكون من 11 رقم</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="city">المدينة</label>
+                    <select id="city" name="city" required>
+                        <option value="">اختر المدينة</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="area">المنطقة</label>
+                    <select id="area" name="area" required disabled>
+                        <option value="">اختر المنطقة</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="issues">أهم القضايا التي تلمسك</label>
+                    <textarea id="issues" name="issues" rows="4" required></textarea>
+                </div>
+
+                <div class="form-group participate-question">
+                    <label>هل تريد المشاركة في الحملة؟</label>
+                    <div class="button-group-3d">
+                        <button type="button" class="btn-3d btn-yes" data-value="yes">نعم</button>
+                        <button type="button" class="btn-3d btn-no" data-value="no">لا</button>
+                    </div>
+                    <input type="hidden" id="participate" name="participate" value="">
+                </div>
+
+                <button type="submit" class="submit-btn">إرسال</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="survey-modal" class="modal">
+        <div class="modal-content">
+            <h2>استبيان إضافي</h2>
+            <form id="surveyForm">
+                <div class="form-group">
+                    <label>مدى تأييدك للحملة</label>
+                    <div class="radio-group">
+                        <label class="radio-label">
+                            <input type="radio" name="support_level" value="high" required>
+                            <span>تأييد قوي</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="support_level" value="medium">
+                            <span>تأييد متوسط</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="support_level" value="low">
+                            <span>تأييد ضعيف</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>هل لديك اقتراحات خاصة؟</label>
+                    <div class="button-group-3d">
+                        <button type="button" class="btn-3d btn-yes" data-value="yes" id="hasSuggestions">نعم</button>
+                        <button type="button" class="btn-3d btn-no" data-value="no" id="noSuggestions">لا</button>
+                    </div>
+                    <input type="hidden" id="has_suggestions" name="has_suggestions" value="">
+                </div>
+
+                <div class="form-group" id="suggestionsGroup" style="display: none;">
+                    <label for="suggestions">اكتب اقتراحاتك</label>
+                    <textarea id="suggestions" name="suggestions" rows="4"></textarea>
+                </div>
+
+                <button type="submit" class="submit-btn">إرسال الاستبيان</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="thank-you-modal" class="modal">
+        <div class="modal-content">
+            <h2>شكراً لمشاركتك! 🎉</h2>
+            <p>تم استلام بياناتك بنجاح</p>
+            <button class="submit-btn" onclick="location.reload()">العودة للرئيسية</button>
+        </div>
+    </div>
+
+    <div id="admin-panel-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeAdminPanel()">&times;</span>
+            <h2>لوحة الإدارة المتقدمة</h2>
+            <form id="adminPasswordForm">
+                <div class="form-group">
+                    <label for="admin-password">كلمة السر</label>
+                    <input type="password" id="admin-password" required>
+                </div>
+                <button type="submit" class="submit-btn">دخول</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
