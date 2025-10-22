@@ -56,10 +56,14 @@ def submit_form():
         RETURNING id
     ''', (name, phone, city, area, issues, wants_to_participate))
     
-    submission_id = cur.fetchone()[0]
+    result = cur.fetchone()
+    submission_id = result[0] if result else None
     conn.commit()
     cur.close()
     conn.close()
+    
+    if not submission_id:
+        return jsonify({'success': False, 'message': 'فشل في حفظ البيانات'}), 500
     
     return jsonify({'success': True, 'submission_id': submission_id})
 
